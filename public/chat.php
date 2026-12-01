@@ -60,6 +60,17 @@ require dirname(__DIR__) . '/includes/header.php';
         <span id="chat-status" class="chat-status">
           Carregando
         </span>
+        <?php if (($usuario['perfil'] ?? '') === 'profissional'): ?>
+          <button
+            id="chat-btn-encerrar"
+            type="button"
+            class="btn btn-ghost"
+            hidden
+            style="color:#b42318;border:1px solid #b42318;"
+          >
+            Encerrar atendimento
+          </button>
+        <?php endif; ?>
       </header>
 
       <aside class="chat-aviso" role="note">
@@ -214,6 +225,9 @@ require dirname(__DIR__) . '/includes/header.php';
     .chat-anexo-controles > button {
       width: 100%;
     }
+  }
+  #chat-btn-encerrar[hidden] {
+    display: none !important;
   }
 </style>
 

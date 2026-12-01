@@ -6,8 +6,9 @@ $usuario = usuario_logado();
 
 // Fixamos a "Minha área" sempre no dashboard pessoal (prontuário)
 // Assim o administrador acessa sua saúde em "Minha área" e o sistema em "Administração"
-$paginaArea = 'dashboard.php';
-
+$paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
+    ? 'profissional.php'
+    : 'dashboard.php';
 ?>
 
 <!DOCTYPE html>

@@ -603,6 +603,80 @@ try {
     |--------------------------------------------------------------------------
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | RF08 - Encerrar atendimento
+    |--------------------------------------------------------------------------
+    */
+
+    if ($acao === 'encerrar') {
+
+        if ($perfil !== 'profissional') {
+            json_response([
+                'ok' => false,
+                'erro' => 'Somente o profissional pode encerrar o atendimento.'
+            ], 403);
+        }
+
+        $conversaId = filter_var(
+            $entrada['conversa_id'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$conversaId || $conversaId <= 0) {
+            json_response([
+                'ok' => false,
+                'erro' => 'Conversa inválida.'
+            ], 422);
+        }
+
+        $conversa = obterConversaAutorizada(
+            $pdo,
+            (int) $conversaId,
+            $usuarioId,
+            $perfil
+        );
+
+        if (!$conversa) {
+            json_response([
+                'ok' => false,
+                'erro' => 'Acesso não autorizado.'
+            ], 403);
+        }
+
+        if ($conversa['status'] !== 'ativa') {
+            json_response([
+                'ok' => false,
+                'erro' => 'Esta conversa já está encerrada.'
+            ], 409);
+        }
+
+        $stmt = $pdo->prepare(
+            "UPDATE conversas
+             SET status = 'encerrada',
+                 fim_em = NOW()
+             WHERE id = :conversa_id
+               AND profissional_id = :profissional_id
+               AND status = 'ativa'"
+        );
+
+        $stmt->execute([
+            'conversa_id' => (int) $conversaId,
+            'profissional_id' => $usuarioId
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            json_response([
+                'ok' => false,
+                'erro' => 'Não foi possível encerrar o atendimento.'
+            ], 409);
+        }
+
+        json_response([
+            'ok' => true,
+            'mensagem' => 'Atendimento encerrado com sucesso.'
+        ]);
+    }
     if ($acao === 'enviar_anexo') {
         $conversaId = filter_var(
             $entrada['conversa_id'] ?? null,

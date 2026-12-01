@@ -1,6 +1,3 @@
-
-/* MedConecta — app.js */
-
 const MC = window.MedConecta || { baseUrl: '/', csrfToken: '' };
 
 function $(seletor, contexto = document) {
@@ -102,44 +99,87 @@ bindForm('#form-contato', 'api/contato.php', (resultado, aviso, formulario) => {
   formulario.reset();
 });
 
+
 /* AGENDAMENTO */
 
 const seletorMedico = $('#medico');
 const campoEspecialidade = $('#especialidade');
+const campoProfissionalId = $('#profissional_id');
+const campoEspecialidadeId = $('#especialidade_id');
 
-const especialidadesPorMedico = {
-  'Dra. Ana Silva': 'Clínica Geral',
-  'Dr. Carlos Mendes': 'Cardiologia',
-  'Dra. Marina Costa': 'Pediatria',
-  'Dr. Paulo Ribeiro': 'Neurologia'
-};
-
-if (seletorMedico && campoEspecialidade) {
-  seletorMedico.addEventListener('change', () => {
-    campoEspecialidade.value =
-      especialidadesPorMedico[seletorMedico.value] || '';
-  });
-}
-
-bindForm('#form-agendamento', 'api/agendamento.php', resultado => {
-  const confirmacao = $('#confirmacao-agendamento');
-  const texto = $('#confirmacao-texto');
-
-  if (confirmacao && texto && resultado.confirmacao) {
-    const consulta = resultado.confirmacao;
-    const data = new Date(consulta.data_hora).toLocaleString('pt-BR');
-
-    texto.textContent =
-      `${consulta.medico} · ${consulta.especialidade} · ${data}`;
-
-    confirmacao.classList.remove('hidden');
+function atualizarDadosMedico() {
+  if (
+    !seletorMedico ||
+    !campoEspecialidade ||
+    !campoProfissionalId ||
+    !campoEspecialidadeId
+  ) {
+    return;
   }
 
-  carregarConsultas();
-});
+  const opcao = seletorMedico.selectedOptions[0];
+
+  if (!opcao || !opcao.value) {
+    campoEspecialidade.value = '';
+    campoProfissionalId.value = '';
+    campoEspecialidadeId.value = '';
+    return;
+  }
+
+  campoEspecialidade.value =
+    opcao.dataset.especialidade || '';
+
+  campoProfissionalId.value = opcao.value;
+
+  campoEspecialidadeId.value =
+    opcao.dataset.especialidadeId || '';
+}
+
+if (seletorMedico) {
+  seletorMedico.addEventListener('change', atualizarDadosMedico);
+  atualizarDadosMedico();
+}
+
+bindForm(
+  '#form-agendamento',
+  'api/agendamento.php',
+  (resultado, aviso, formulario) => {
+    const confirmacao = $('#confirmacao-agendamento');
+    const texto = $('#confirmacao-texto');
+
+    if (confirmacao && texto && resultado.confirmacao) {
+      const consulta = resultado.confirmacao;
+      const valorData = String(
+        consulta.data_hora || ''
+      ).replace(' ', 'T');
+
+      const data = new Date(valorData);
+
+      texto.textContent =
+        `${consulta.medico} · ${consulta.especialidade} · ` +
+        (Number.isNaN(data.getTime())
+          ? consulta.data_hora
+          : data.toLocaleString('pt-BR'));
+
+      confirmacao.classList.remove('hidden');
+
+      feedback(
+        aviso,
+        resultado.mensagem || 'Consulta agendada com sucesso!',
+        'sucesso'
+      );
+
+      formulario.reset();
+      atualizarDadosMedico();
+    }
+
+    carregarConsultas();
+  }
+);
+
 
 async function carregarConsultas() {
-  const lista = $('#agenda-lista') || document.getElementById('agenda-lista');
+  const lista = $('#agenda-lista');
   if (!lista) return;
 
   try {
@@ -152,69 +192,34 @@ async function carregarConsultas() {
       return;
     }
 
-  const agora = new Date();
+    lista.innerHTML = resultado.consultas.map(consulta => {
+      const dataTexto = String(consulta.data_hora || '').replace(' ', 'T');
+      const data = new Date(dataTexto);
+      const dataFormatada = Number.isNaN(data.getTime())
+        ? escaparHtml(consulta.data_hora)
+        : data.toLocaleString('pt-BR');
 
-    // Substitua o containerConsultas.innerHTML (ou a variável equivalente no seu código)
-    containerConsultas.innerHTML = resultado.consultas.map(consulta => {
-      const ehTelemedicina = consulta.local && consulta.local.toLowerCase().includes('telemedicina');
-      const dataConsulta = new Date(consulta.data_hora.replace(' ', 'T'));
-      const jaChegouHorario = agora >= dataConsulta;
-
-      // 1. Regra de Status Dinâmico
-      let statusExibicao = consulta.status;
-      if (statusExibicao !== 'cancelada') {
-        if (jaChegouHorario) {
-          if (consulta.conversa_id || consulta.chat_status === 'ativo') {
-            statusExibicao = 'atendido';
-          } else {
-            statusExibicao = 'faltou';
-          }
-        } else {
-          statusExibicao = 'agendada';
-        }
-      }
-
-      // 2. Regra de exibição do Botão de Chat
-      let botaoChatHtml = '';
-      if (ehTelemedicina && statusExibicao !== 'cancelada' && statusExibicao !== 'faltou') {
-        const linkChat = consulta.conversa_id 
-          ? `chat.php?id=${consulta.conversa_id}` 
-          : `chat.php?consulta_id=${consulta.id}`;
-          
-        botaoChatHtml = `
-          <div style="margin-top: .75rem;">
-            <a href="${linkChat}" class="btn btn-primary btn-sm">
-              💬 Abrir chat
-            </a>
-          </div>
-        `;
-      }
-
-      // 3. Montagem do HTML do Dashboard
       return `
-        <div class="consulta-item" style="padding: 1rem; border-bottom: 1px solid var(--border-color); margin-bottom: 0.5rem; background: #fff; border-radius: 8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div>
-              <strong>${escaparHtml(consulta.medico || 'Médico')}</strong>
-              · <span>${escaparHtml(consulta.especialidade || 'Especialidade')}</span>
-              <small style="display:block; color:var(--text-muted); margin-top:0.25rem;">
-                ${dataConsulta.toLocaleString('pt-BR')}
-                · ${escaparHtml(consulta.local)}
-              </small>
-              ${botaoChatHtml}
-            </div>
-            <span class="status-badge status-${escaparHtml(statusExibicao)}" style="text-transform: capitalize;">
-              ${escaparHtml(statusExibicao)}
-            </span>
+        <div class="consulta-item">
+          <div>
+            <strong>${escaparHtml(consulta.medico)}</strong>
+            · ${escaparHtml(consulta.especialidade)}
+            <small>
+              ${dataFormatada}
+              · ${escaparHtml(consulta.local)}
+            </small>
           </div>
+          <span class="status-badge status-${escaparHtml(consulta.status)}">
+            ${escaparHtml(consulta.status)}
+          </span>
         </div>
       `;
     }).join('');
-
-  } catch (err) {
-    console.error("Erro ao carregar consultas:", err);
+  } catch {
+    /* A página continua utilizável se a agenda estiver indisponível. */
   }
 }
+
 /* DASHBOARD */
 
 async function carregarDashboard() {
@@ -457,15 +462,31 @@ function renderConsultasDash(consultas) {
   }
 
   lista.innerHTML = consultas.map(consulta => {
+
     const profissionalVinculado =
       consulta.profissional_id !== null &&
       consulta.profissional_id !== undefined &&
       consulta.profissional_id !== '';
 
+    // Verifica se o atendimento foi encerrado
+    const chatEncerrado =
+      consulta.chat_status === 'encerrada';
+
+    // Permite acessar o historico de conversas encerradas
     const podeAbrirChat =
       profissionalVinculado &&
-      consulta.status !== 'cancelada' &&
-      consulta.chat_status !== 'encerrada';
+      (
+        chatEncerrado ||
+        consulta.status !== 'cancelada'
+      );
+
+    const textoBotao = chatEncerrado
+      ? 'Ver histórico'
+      : 'Abrir chat';
+
+    const descricaoBotao = chatEncerrado
+      ? 'Ver histórico da consulta'
+      : 'Abrir chat da consulta';
 
     const botaoChat = podeAbrirChat
       ? `
@@ -473,9 +494,9 @@ function renderConsultasDash(consultas) {
           type="button"
           class="btn btn-primary btn-sm"
           data-abrir-chat="${Number(consulta.id)}"
-          aria-label="Abrir chat da consulta com ${escaparHtml(consulta.medico)}"
+          aria-label="${descricaoBotao} com ${escaparHtml(consulta.medico)}"
         >
-          💬 Abrir chat
+          ${textoBotao}
         </button>
       `
       : `
@@ -520,7 +541,6 @@ document.addEventListener('click', evento => {
     return;
   }
 
-  // A API continuará responsável por validar o acesso à consulta.
   const destino = new URL(MC.baseUrl + 'chat.php', window.location.href);
   destino.searchParams.set('consulta_id', String(consultaId));
 

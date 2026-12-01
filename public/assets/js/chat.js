@@ -16,6 +16,7 @@
     enviar: document.getElementById('chat-enviar'),
     contagem: document.getElementById('chat-contagem'),
     encerrado: document.getElementById('chat-encerrado'),
+    botaoEncerrar: document.getElementById('chat-btn-encerrar'),
     anexo: document.getElementById('chat-anexo'),
     anexoNome: document.getElementById('chat-anexo-nome'),
     anexoBotao: document.getElementById('chat-anexo-botao')
@@ -256,6 +257,10 @@
 
     elemento.formulario.hidden = encerrada;
     elemento.encerrado.hidden = !encerrada;
+    if (elemento.botaoEncerrar) {
+      elemento.botaoEncerrar.hidden =
+        config.perfil !== 'profissional' || encerrada;
+    }
 
     if (config.perfil === 'paciente') {
       elemento.titulo.textContent =
@@ -336,6 +341,88 @@
     await carregarHistorico(true);
   }
 
+  /*
+   * RF08 - Encerrar atendimento
+   * Somente profissionais podem executar esta acao.
+   */
+  let encerrandoAtendimento = false;
+
+  async function encerrarAtendimento() {
+
+    if (
+      config.perfil !== 'profissional' ||
+      !conversaId ||
+      !conversaAtiva ||
+      encerrandoAtendimento
+    ) {
+      return;
+    }
+
+    const confirmou = window.confirm(
+      'Deseja realmente encerrar este atendimento?\n\n' +
+      'O paciente e o profissional não poderão enviar ' +
+      'novas mensagens ou anexos.\n\n' +
+      'O histórico permanecerá disponível.'
+    );
+
+    if (!confirmou) {
+      return;
+    }
+
+    encerrandoAtendimento = true;
+
+    const botao = elemento.botaoEncerrar;
+
+    if (botao) {
+      botao.disabled = true;
+      botao.textContent = 'Encerrando...';
+    }
+
+    mostrarFeedback('');
+
+    try {
+
+      const resultado = await enviarAcao({
+        acao: 'encerrar',
+        conversa_id: conversaId
+      });
+
+      // Atualiza a interface imediatamente.
+      conversaAtiva = false;
+
+      elemento.status.textContent = 'Encerrada';
+      elemento.status.classList.add('chat-status-encerrado');
+
+      elemento.formulario.hidden = true;
+      elemento.encerrado.hidden = false;
+
+      if (botao) {
+        botao.hidden = true;
+      }
+
+      // Atualiza o historico consultando a API.
+      await carregarHistorico(true);
+
+      mostrarFeedback(
+        resultado.mensagem || 'Atendimento encerrado com sucesso.',
+        'sucesso'
+      );
+
+    } catch (erro) {
+
+      mostrarFeedback(erro.message);
+
+    } finally {
+
+      encerrandoAtendimento = false;
+
+      if (botao) {
+        botao.disabled = false;
+        botao.textContent = 'Encerrar atendimento';
+      }
+
+    }
+  }
   function validarArquivo(arquivo) {
     if (!arquivo) return 'Selecione um arquivo.';
 
@@ -514,6 +601,12 @@
     }
   });
 
+  if (elemento.botaoEncerrar) {
+    elemento.botaoEncerrar.addEventListener(
+      'click',
+      encerrarAtendimento
+    );
+  }
   inicializar();
 
   window.setInterval(() => {

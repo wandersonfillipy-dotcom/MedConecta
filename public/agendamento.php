@@ -1,103 +1,285 @@
+
 <?php
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+
 exigir_login();
 
-// 1. Busca os médicos e suas especialidades diretamente do banco de dados
-$sql = "SELECT p.id as profissional_id, p.nome as medico, e.nome as especialidade, e.id as especialidade_id
-        FROM pacientes p 
-        INNER JOIN profissional_especialidades pe ON p.id = pe.profissional_id 
-        INNER JOIN especialidades e ON pe.especialidade_id = e.id 
-        WHERE p.perfil = 'profissional'";
-$stmt = db()->query($sql);
-$profissionais = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
 $tituloPagina = 'Agendamento';
+
+$pdo = db();
+
+// Busca profissionais e especialidades cadastradas no MySQL.
+$sql = "
+    SELECT
+        p.id AS profissional_id,
+        p.nome AS medico,
+        e.id AS especialidade_id,
+        e.nome AS especialidade
+    FROM profissional_especialidades pe
+    INNER JOIN pacientes p
+        ON p.id = pe.profissional_id
+    INNER JOIN especialidades e
+        ON e.id = pe.especialidade_id
+    WHERE p.perfil = 'profissional'
+      AND e.ativo = 1
+    ORDER BY p.nome, e.nome
+";
+
+$profissionais = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 
 <section class="section">
-  <div class="container container-narrow">
-    <h1>Agendar consulta</h1>
+    <div class="container container-narrow">
 
-    <form id="form-agendamento" class="form-card form-large" novalidate>
-      <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-      
-      <!-- Campos ocultos para enviar os IDs corretos para o banco -->
-      <input type="hidden" id="profissional_id" name="profissional_id" value="">
-      <input type="hidden" id="especialidade_id" name="especialidade_id" value="">
+        <h1>Agendar consulta</h1>
 
-      <div class="form-group">
-        <label for="medico">Nome do médico</label>
-        <select id="medico" name="medico" required class="input-large" aria-required="true">
-  <option value="">Selecione...</option>
-  <?php foreach ($profissionais as $prof): ?>
-    <option 
-        value="<?= htmlspecialchars((string)$prof['profissional_id']) ?>" 
-        data-esp-id="<?= htmlspecialchars((string)$prof['especialidade_id']) ?>" 
-        data-esp-nome="<?= htmlspecialchars($prof['especialidade']) ?>"
-    >
-      <?= htmlspecialchars($prof['medico'] . ' — ' . $prof['especialidade']) ?>
-    </option>
-  <?php endforeach; ?>
-</select>
-      </div>
+        <form
+            id="form-agendamento"
+            class="form-card form-large"
+            novalidate
+        >
 
-      <div class="form-group">
-        <label for="especialidade">Especialidade</label>
-        <input type="text" id="especialidade" name="especialidade" required class="input-large" readonly aria-readonly="true">
-      </div>
+            <!-- Token de segurança -->
+            <input
+                type="hidden"
+                name="csrf"
+                value="<?= e(csrf_token()) ?>"
+            >
 
-      <div class="form-group">
-        <label for="local">Local</label>
-        <select id="local" name="local" class="input-large">
-          <option value="MedConecta — Telemedicina (online)">Telemedicina (online)</option>
-          <option value="Clínica SENAC">Clínica SENAC</option>
-          <option value="Laboratório Parceiro — Unidade Centro">Laboratório — Unidade Centro</option>
-        </select>
-      </div>
+            <!-- IDs enviados ao banco de dados -->
+            <input
+                type="hidden"
+                id="profissional_id"
+                name="profissional_id"
+                value=""
+            >
 
-      <div class="form-group">
-        <label for="data_hora">Data e horário</label>
-        <input type="datetime-local" id="data_hora" name="data_hora" required class="input-large" aria-required="true">
-      </div>
+            <input
+                type="hidden"
+                id="especialidade_id"
+                name="especialidade_id"
+                value=""
+            >
 
-      <div id="form-feedback" class="feedback" role="alert" aria-live="polite"></div>
-      <button type="submit" class="btn btn-primary btn-xl btn-block">Confirmar agendamento</button>
-    </form>
+            <!-- MÉDICO -->
+            <div class="form-group">
 
-    <div id="confirmacao-agendamento" class="confirmacao-card hidden" role="status" aria-live="polite">
-      <h2>✓ Consulta confirmada!</h2>
-      <p id="confirmacao-texto"></p>
+                <label for="medico">
+                    Nome do médico
+                </label>
+
+                <select
+                    id="medico"
+                    name="medico"
+                    class="input-large"
+                    required
+                    aria-required="true"
+                >
+
+                    <option value="">
+                        Selecione um médico...
+                    </option>
+
+                    <?php foreach ($profissionais as $profissional): ?>
+
+                        <option
+                            value="<?= (int) $profissional['profissional_id'] ?>"
+                            data-esp-id="<?= (int) $profissional['especialidade_id'] ?>"
+                            data-esp-nome="<?= e($profissional['especialidade']) ?>"
+                        >
+                            <?= e($profissional['medico']) ?>
+                            —
+                            <?= e($profissional['especialidade']) ?>
+                        </option>
+
+                    <?php endforeach; ?>
+
+                </select>
+
+            </div>
+
+            <!-- ESPECIALIDADE -->
+            <div class="form-group">
+
+                <label for="especialidade">
+                    Especialidade
+                </label>
+
+                <input
+                    type="text"
+                    id="especialidade"
+                    name="especialidade"
+                    class="input-large"
+                    required
+                    readonly
+                    aria-readonly="true"
+                    value=""
+                >
+
+            </div>
+
+            <!-- LOCAL -->
+            <div class="form-group">
+
+                <label for="local">
+                    Local
+                </label>
+
+                <select
+                    id="local"
+                    name="local"
+                    class="input-large"
+                >
+
+                    <option value="MedConecta — Telemedicina (online)">
+                        Telemedicina (online)
+                    </option>
+
+                    <option value="Clínica SENAC">
+                        Clínica SENAC
+                    </option>
+
+                    <option value="Laboratório Parceiro — Unidade Centro">
+                        Laboratório — Unidade Centro
+                    </option>
+
+                </select>
+
+            </div>
+
+            <!-- DATA E HORÁRIO -->
+            <div class="form-group">
+
+                <label for="data_hora">
+                    Data e horário
+                </label>
+
+                <input
+                    type="datetime-local"
+                    id="data_hora"
+                    name="data_hora"
+                    class="input-large"
+                    required
+                    aria-required="true"
+                >
+
+            </div>
+
+            <!-- VALIDAÇÃO -->
+            <div
+                id="form-feedback"
+                class="feedback"
+                role="alert"
+                aria-live="polite"
+            ></div>
+
+            <button
+                type="submit"
+                class="btn btn-primary btn-xl btn-block"
+            >
+                Confirmar agendamento
+            </button>
+
+        </form>
+
+        <!-- CONFIRMAÇÃO -->
+        <div
+            id="confirmacao-agendamento"
+            class="confirmacao-card hidden"
+            role="status"
+            aria-live="polite"
+        >
+
+            <h2>✓ Consulta confirmada!</h2>
+
+            <p id="confirmacao-texto"></p>
+
+        </div>
+
+        <!-- MINHAS CONSULTAS -->
+        <section
+            class="card mt-lg"
+            aria-labelledby="minhas-consultas"
+        >
+
+            <h2 id="minhas-consultas">
+                Minhas consultas
+            </h2>
+
+            <div id="agenda-lista"></div>
+
+        </section>
+
     </div>
-
-    <section class="card mt-lg" aria-labelledby="minhas-consultas">
-      <h2 id="minhas-consultas">Minhas consultas</h2>
-      <div id="agenda-lista"></div>
-    </section>
-  </div>
 </section>
-    <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const selectMedico = document.getElementById('medico');
-    const inputEspecialidade = document.getElementById('especialidade');
-    const inputProfissionalId = document.getElementById('profissional_id');
-    const inputEspecialidadeId = document.getElementById('especialidade_id');
 
-    selectMedico.addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        
-        if (selectedOption.value !== "") {
-            // Preenche os campos com os dados do atributo data-* da opção selecionada
-            inputEspecialidade.value = selectedOption.getAttribute('data-esp-nome') || '';
-            inputProfissionalId.value = selectedOption.value;
-            inputEspecialidadeId.value = selectedOption.getAttribute('data-esp-id') || '';
-        } else {
-            // Limpa os campos se voltar para "Selecione..."
+<!-- ASSOCIAÇÃO ENTRE MÉDICO E ESPECIALIDADE -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const selectMedico =
+        document.getElementById('medico');
+
+    const inputEspecialidade =
+        document.getElementById('especialidade');
+
+    const inputProfissionalId =
+        document.getElementById('profissional_id');
+
+    const inputEspecialidadeId =
+        document.getElementById('especialidade_id');
+
+    if (
+        !selectMedico ||
+        !inputEspecialidade ||
+        !inputProfissionalId ||
+        !inputEspecialidadeId
+    ) {
+        return;
+    }
+
+    function atualizarEspecialidade() {
+
+        const opcaoSelecionada =
+            selectMedico.options[selectMedico.selectedIndex];
+
+        if (!opcaoSelecionada || !opcaoSelecionada.value) {
+
             inputEspecialidade.value = '';
             inputProfissionalId.value = '';
             inputEspecialidadeId.value = '';
+
+            return;
         }
-    });
+
+        // Identifica o profissional selecionado.
+        const profissionalId = opcaoSelecionada.value;
+
+        // Identifica a especialidade vinculada no MySQL.
+        const especialidadeId =
+            opcaoSelecionada.getAttribute('data-esp-id') || '';
+
+        const especialidadeNome =
+            opcaoSelecionada.getAttribute('data-esp-nome') || '';
+
+        // Preenche os campos do formulário.
+        inputProfissionalId.value = profissionalId;
+        inputEspecialidadeId.value = especialidadeId;
+        inputEspecialidade.value = especialidadeNome;
+    }
+
+    selectMedico.addEventListener(
+        'change',
+        atualizarEspecialidade
+    );
+
+    atualizarEspecialidade();
+
 });
 </script>
-<?php require dirname(__DIR__) . '/includes/footer.php'; ?>
+
+<?php
+require dirname(__DIR__) . '/includes/footer.php';
+?>

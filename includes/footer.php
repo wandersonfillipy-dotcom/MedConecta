@@ -66,7 +66,7 @@
 ></script>
 
 <script
-  src="<?= e(url('assets/js/app.js')) ?>?v=3"
+  src="<?= e(url('assets/js/app.js')) ?>?v=4"
   defer
 ></script>
 
