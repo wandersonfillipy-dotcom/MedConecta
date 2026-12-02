@@ -1,4 +1,3 @@
-
 <?php
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
@@ -208,6 +207,9 @@ require dirname(__DIR__) . '/includes/header.php';
                 Minhas consultas
             </h2>
 
+            <div id="cancelamento-feedback" class="feedback"
+                 role="status" aria-live="polite" aria-atomic="true"
+                 tabindex="-1"></div>
             <div id="agenda-lista"></div>
 
         </section>

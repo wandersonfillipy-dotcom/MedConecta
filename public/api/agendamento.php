@@ -38,12 +38,27 @@ if ($method === 'POST') {
     $acao = $input['acao'] ?? 'criar';
 
     if ($acao === 'cancelar') {
-        $id = (int) ($input['id'] ?? 0);
-        $stmt = db()->prepare(
-            'UPDATE consultas SET status = "cancelada" WHERE id = :id AND paciente_id = :pid'
-        );
-        $stmt->execute(['id' => $id, 'pid' => $usuario['id']]);
-        json_response(['ok' => true, 'mensagem' => 'Consulta cancelada.']);
+        $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$id || $id <= 0) {
+            json_response(['ok' => false, 'erro' => 'Consulta inválida.'], 422);
+        }
+
+        try {
+            $stmt = db()->prepare(
+                "UPDATE consultas SET status = 'cancelada'
+                 WHERE id = :id AND paciente_id = :pid AND status = 'agendada'"
+            );
+            $stmt->execute(['id' => $id, 'pid' => $usuario['id']]);
+
+            if ($stmt->rowCount() !== 1) {
+                json_response(['ok' => false, 'erro' => 'Consulta indisponível para cancelamento.'], 409);
+            }
+
+            json_response(['ok' => true, 'mensagem' => 'Consulta cancelada com sucesso!']);
+        } catch (Throwable $e) {
+            error_log($e->getMessage());
+            json_response(['ok' => false, 'erro' => 'Não foi possível cancelar a consulta.'], 500);
+        }
     }
 
     $profissional_id = (int) ($input['profissional_id'] ?? $input['medico'] ?? 0);

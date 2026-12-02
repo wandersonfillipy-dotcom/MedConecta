@@ -94,10 +94,41 @@ $paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
         font-size: 14px;
         margin-bottom: 0 !important;
     }
+    /* RF09 - cursor ampliado */
+    html.cursor-ampliado body {
+        cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M3%202%20L3%2027%20L10%2020%20L16%2030%20L21%2027%20L15%2018%20L25%2018%20Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") 3 2, auto;
+    }
+    html.cursor-ampliado :is(a[href], button:not(:disabled), summary, select, label[for], [role="button"]) {
+        cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M10%2016%20V5%20Q10%201%2013%202%20Q15%202%2015%205%20V13%20Q19%2010%2020%2015%20Q24%2012%2025%2017%20Q29%2015%2029%2020%20L27%2029%20H12%20L4%2019%20Q2%2014%206%2014%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") 13 3, pointer;
+    }
+    html.cursor-ampliado :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="tel"], textarea, [contenteditable="true"]) {
+        cursor: text;
+    }
+
+    /* RF09 - régua de leitura */
+    #regua-leitura-visual {
+        position: fixed;
+        left: 0;
+        right: 0;
+        height: 32px;
+        box-sizing: border-box;
+        background: rgba(255, 224, 90, .18);
+        border-top: 2px solid #987400;
+        border-bottom: 2px solid #987400;
+        pointer-events: none;
+        z-index: 9999;
+    }
+    html.alto-contraste #regua-leitura-visual {
+        background: transparent;
+        border-color: #ffff00;
+    }
+    #regua-leitura-visual[hidden] { display: none !important; }
   </style>
 </head>
 
 <body>
+
+<div id="regua-leitura-visual" aria-hidden="true" hidden></div>
 
 <a class="skip-link" href="#conteudo-principal">
   Ir para o conteúdo
@@ -169,6 +200,7 @@ $paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
     <nav
       class="nav-principal"
       id="nav-principal"
+      tabindex="-1"
       aria-label="Menu principal"
     >
       <ul>
@@ -300,6 +332,24 @@ $paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
         <div class="acessibilidade-painel">
           <p><strong>Configurações de acessibilidade</strong></p>
 
+          <!-- RF09 - Atalhos de navegação acessível -->
+          <button
+            type="button"
+            id="btn-atalhos"
+            class="btn btn-outline"
+            aria-pressed="false"
+            aria-controls="painel-atalhos"
+          >
+            Atalhos de navegação
+          </button>
+
+          <div id="painel-atalhos" hidden>
+            <p><strong>Navegação rápida</strong></p>
+            <p><a href="#conteudo-principal">Ir para o conteúdo</a></p>
+            <p><a href="#nav-principal">Ir para o menu</a></p>
+            <p><a href="#busca-q">Ir para a busca</a></p>
+          </div>
+
           <button
             type="button"
             id="btn-contraste"
@@ -308,6 +358,29 @@ $paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
           >
             Alto contraste
           </button>
+
+          <!-- Leitura em voz alta -->
+          <fieldset id="controle-leitura" class="controle-fonte">
+            <legend>Leitura em voz alta</legend>
+            <p id="descricao-leitura">Selecione um texto da página para ouvir. Use em um ambiente reservado.</p>
+            <button type="button" id="leitura-iniciar" aria-describedby="descricao-leitura" disabled>Iniciar</button>
+            <button type="button" id="leitura-pausar" disabled>Pausar</button>
+            <button type="button" id="leitura-parar" disabled>Parar</button>
+            <p id="leitura-status" role="status" aria-live="polite"></p>
+          </fieldset>
+
+          <!-- RF09 - Cursor ampliado -->
+          <button type="button" id="btn-cursor-ampliado"
+                  class="btn btn-outline" aria-pressed="false">
+            Cursor ampliado
+          </button>
+
+          <button type="button" id="btn-regua-leitura"
+            class="btn btn-outline" aria-pressed="false"
+            aria-describedby="descricao-regua-leitura">
+            Régua de leitura
+          </button>
+          <p id="descricao-regua-leitura">Destaca a linha acompanhada pelo mouse.</p>
 
           <fieldset class="controle-fonte">
             <legend>Tamanho da fonte</legend>
@@ -415,4 +488,4 @@ $paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
   </div>
 </header>
 
-<main id="conteudo-principal" class="site-main">
+<main id="conteudo-principal" class="site-main" tabindex="-1">

@@ -127,12 +127,12 @@ function atualizarDadosMedico() {
   }
 
   campoEspecialidade.value =
-    opcao.dataset.especialidade || '';
+    opcao.dataset.espNome || opcao.dataset.especialidade || '';
 
   campoProfissionalId.value = opcao.value;
 
   campoEspecialidadeId.value =
-    opcao.dataset.especialidadeId || '';
+    opcao.dataset.espId || opcao.dataset.especialidadeId || '';
 }
 
 if (seletorMedico) {
@@ -185,7 +185,9 @@ async function carregarConsultas() {
   try {
     const resultado = await apiGet('api/agendamento.php');
 
-    if (!resultado.ok || !resultado.consultas?.length) {
+    if (!resultado.ok) throw new Error('Erro ao listar consultas.');
+
+    if (!resultado.consultas?.length) {
       lista.innerHTML =
         '<p style="color:var(--text-muted);font-size:.9rem;padding:.5rem 0">' +
         'Nenhuma consulta agendada.</p>';
@@ -209,16 +211,63 @@ async function carregarConsultas() {
               · ${escaparHtml(consulta.local)}
             </small>
           </div>
-          <span class="status-badge status-${escaparHtml(consulta.status)}">
-            ${escaparHtml(consulta.status)}
-          </span>
+          <div class="consulta-acoes">
+            <span class="status-badge status-${escaparHtml(consulta.status)}">
+              ${escaparHtml(consulta.status)}
+            </span>
+            ${consulta.status === 'agendada' ? `
+              <button type="button" class="btn btn-sm btn-outline"
+                data-cancelar-consulta="${Number(consulta.id)}"
+                aria-label="Cancelar consulta com ${escaparHtml(consulta.medico)} em ${escaparHtml(dataFormatada)}">
+                Cancelar consulta
+              </button>` : ''}
+          </div>
         </div>
       `;
     }).join('');
   } catch {
-    /* A página continua utilizável se a agenda estiver indisponível. */
+    lista.textContent = 'Não foi possível carregar as consultas.';
   }
 }
+
+/* RF09 - confirmação de cancelamento de consulta */
+const listaAgendaRF09 = $('#agenda-lista');
+
+listaAgendaRF09?.addEventListener('click', async evento => {
+  const botao = evento.target.closest('[data-cancelar-consulta]');
+  if (!botao || botao.disabled) return;
+
+  const id = Number(botao.dataset.cancelarConsulta);
+  if (!Number.isInteger(id) || id <= 0) return;
+
+  if (!window.confirm('Tem certeza de que deseja cancelar esta consulta?')) {
+    return;
+  }
+
+  const aviso = $('#cancelamento-feedback');
+  botao.disabled = true;
+  feedback(aviso, 'Cancelando consulta…', 'info');
+
+  try {
+    const resultado = await apiPost('api/agendamento.php', {
+      acao: 'cancelar',
+      id: id
+    });
+
+    if (!resultado.ok) {
+      feedback(aviso, resultado.erro || 'Não foi possível cancelar.', 'erro');
+      return;
+    }
+
+    await carregarConsultas();
+    feedback(aviso, resultado.mensagem || 'Consulta cancelada com sucesso!', 'sucesso');
+    aviso?.focus();
+  } catch {
+    feedback(aviso, 'Falha de conexão. Confira o status da consulta antes de tentar novamente.', 'erro');
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 /* DASHBOARD */
 

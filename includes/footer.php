@@ -61,12 +61,12 @@
 </script>
 
 <script
-  src="<?= e(url('assets/js/validacao.js')) ?>?v=5"
+  src="<?= e(url('assets/js/validacao.js')) ?>?v=6"
   defer
 ></script>
 
 <script
-  src="<?= e(url('assets/js/app.js')) ?>?v=4"
+  src="<?= e(url('assets/js/app.js')) ?>?v=5"
   defer
 ></script>
 
