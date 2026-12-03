@@ -3,16 +3,22 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
-exigir_perfil(['paciente', 'profissional', 'administrador']);
+require_once dirname(__DIR__) . '/includes/permissoes_sprint.php';
+exigir_perfil(['paciente', 'profissional', 'cuidador']);
+$mcUsuario = usuario_logado();
+$mcPacienteId = $mcUsuario['perfil']==='paciente' ? (int)$mcUsuario['id'] : (int)filter_input(INPUT_GET,'paciente_id',FILTER_VALIDATE_INT);
+$mcEditavel = $mcUsuario['perfil']==='paciente';
+try { $mcPermitido = mc_pode_ler_prontuario(db(),$mcUsuario,$mcPacienteId); } catch(Throwable $ex) { $mcPermitido=false; }
+if (!$mcPermitido) { http_response_code(403); exit('Acesso ao prontuário não autorizado.'); }
 
-$tituloPagina = 'Meu prontuário';
+$tituloPagina = $mcEditavel ? 'Meu prontuário' : 'Prontuário autorizado';
 
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 
 <section class="section">
   <div class="container">
-    <h1>Meu prontuário</h1>
+    <h1><?=e($tituloPagina)?></h1>
     <p class="subtitle">
       Consulte seus dados clínicos, documentos e alterações registradas.
     </p>
@@ -29,7 +35,7 @@ require dirname(__DIR__) . '/includes/header.php';
               id="historico-clinico"
               name="historico_clinico"
               rows="5"
-              maxlength="10000"
+              maxlength="10000" <?= $mcEditavel ? '' : 'readonly' ?>
               placeholder="Descreva informações importantes do seu histórico clínico"
             ></textarea>
           </div>
@@ -40,7 +46,7 @@ require dirname(__DIR__) . '/includes/header.php';
               id="alergias"
               name="alergias"
               rows="3"
-              maxlength="10000"
+              maxlength="10000" <?= $mcEditavel ? '' : 'readonly' ?>
               placeholder="Ex.: alergia a medicamentos ou alimentos"
             ></textarea>
           </div>
@@ -51,7 +57,7 @@ require dirname(__DIR__) . '/includes/header.php';
               id="medicamentos"
               name="medicamentos"
               rows="3"
-              maxlength="10000"
+              maxlength="10000" <?= $mcEditavel ? '' : 'readonly' ?>
               placeholder="Informe os medicamentos que utiliza"
             ></textarea>
           </div>
@@ -67,7 +73,7 @@ require dirname(__DIR__) . '/includes/header.php';
 
           <button
             type="submit"
-            id="btn-salvar-prontuario"
+            id="btn-salvar-prontuario" <?= $mcEditavel ? '' : 'hidden disabled' ?>
             class="btn btn-primary"
           >
             Salvar prontuário
@@ -82,6 +88,7 @@ require dirname(__DIR__) . '/includes/header.php';
           Carregando documentos...
         </div>
 
+        <?php if ($mcEditavel): ?>
         <a
           class="btn btn-ghost"
           href="<?= e(url('dashboard.php')) ?>"
@@ -89,6 +96,17 @@ require dirname(__DIR__) . '/includes/header.php';
         >
           Gerenciar documentos
         </a>
+        <?php elseif ($mcUsuario['perfil']==='cuidador'): ?>
+        <form id="mc-upload-cuidador" method="post" enctype="multipart/form-data" action="<?=e(url('api/documento.php'))?>" style="margin-top:1rem">
+          <h3>Enviar documento do paciente</h3>
+          <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="paciente_id" value="<?=$mcPacienteId?>">
+          <div class="form-group"><label for="mc-tipo">Tipo</label><select id="mc-tipo" name="tipo"><option>Exame</option><option>Receita</option><option>Laudo</option></select></div>
+          <div class="form-group"><label for="mc-titulo">Título</label><input id="mc-titulo" name="titulo" required maxlength="200"></div>
+          <div class="form-group"><label for="mc-data">Data do documento</label><input id="mc-data" name="data_documento" type="date" required></div>
+          <div class="form-group"><label for="mc-arquivo">Arquivo PDF, JPG ou PNG (até 5 MB)</label><input id="mc-arquivo" name="arquivo" type="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+          <p id="mc-upload-aviso" role="status"></p><button class="btn btn-primary">Enviar documento</button>
+        </form>
+        <?php endif; ?>
       </section>
 
       <section class="card" aria-labelledby="alteracoes-titulo">
@@ -103,9 +121,36 @@ require dirname(__DIR__) . '/includes/header.php';
   </div>
 </section>
 
+<style>
+#prontuario-documentos .doc-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+#prontuario-documentos .doc-item > span {
+    flex: 1 1 220px;
+    width: auto;
+    min-width: 0;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+}
+
+#prontuario-documentos .doc-item > a {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+#btn-salvar-prontuario[hidden] {
+    display: none !important;
+}
+</style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-  const apiUrl = <?= json_encode(url('api/prontuario.php')) ?>;
+  const apiUrl = <?= json_encode(url('api/prontuario.php?paciente_id='.$mcPacienteId)) ?>;
   const arquivoUrl = <?= json_encode(url('api/arquivo.php')) ?>;
 
   const formulario = document.querySelector('#form-prontuario');
@@ -222,6 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
+    if (!<?=json_encode($mcEditavel)?>) return;
 
     botaoSalvar.disabled = true;
     mostrarFeedback('Salvando prontuário...');
@@ -251,6 +297,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const upload = document.getElementById('mc-upload-cuidador');
+  if (upload) upload.addEventListener('submit',async (evento)=>{
+    evento.preventDefault();const b=upload.querySelector('button');b.disabled=true;
+    const aviso=document.getElementById('mc-upload-aviso');
+    try{const r=await fetch(upload.action,{method:'POST',credentials:'same-origin',body:new FormData(upload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.erro||'Falha no envio.');upload.reset();aviso.textContent='Documento enviado.';await carregarProntuario();}catch(e){aviso.textContent=e.message;}finally{b.disabled=false;}
+  });
   carregarProntuario();
 });
 </script>

@@ -206,6 +206,8 @@ require dirname(__DIR__) . '/includes/header.php';
     }
 </style>
 
+<?php require dirname(__DIR__) . '/includes/indicadores_admin.php'; ?>
+
 <section class="section">
     <div class="container">
 

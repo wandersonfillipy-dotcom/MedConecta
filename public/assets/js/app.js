@@ -530,11 +530,11 @@ function renderConsultasDash(consultas) {
       );
 
     const textoBotao = chatEncerrado
-      ? 'Ver histórico'
+      ? 'Ver histórico e enviar mensagem'
       : 'Abrir chat';
 
     const descricaoBotao = chatEncerrado
-      ? 'Ver histórico da consulta'
+      ? 'Ver histórico e enviar mensagem da consulta'
       : 'Abrir chat da consulta';
 
     const botaoChat = podeAbrirChat

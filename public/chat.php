@@ -70,6 +70,7 @@ require dirname(__DIR__) . '/includes/header.php';
           >
             Encerrar atendimento
           </button>
+          <button id="chat-btn-reabrir" type="button" class="btn btn-primary" hidden>Reabrir atendimento</button>
         <?php endif; ?>
       </header>
 
@@ -163,7 +164,7 @@ require dirname(__DIR__) . '/includes/header.php';
       </form>
 
       <div id="chat-encerrado" class="chat-encerrado-aviso" hidden>
-        Esta conversa está encerrada e não aceita novas mensagens.
+        <?= ($usuario['perfil'] ?? '') === 'paciente' ? 'Atendimento encerrado. Você ainda pode enviar mensagens e anexos; aguarde a resposta do profissional.' : 'Atendimento encerrado. Reabra a conversa para responder ao paciente.' ?>
       </div>
 
     </section>
@@ -226,11 +227,92 @@ require dirname(__DIR__) . '/includes/header.php';
       width: 100%;
     }
   }
-  #chat-btn-encerrar[hidden] {
+  #chat-btn-encerrar[hidden], #chat-btn-reabrir[hidden], #chat-formulario[hidden], #chat-encerrado[hidden] {
     display: none !important;
   }
 </style>
 
+<style id="mc-ajuste-chat">
+#chat-mensagens {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+#chat-mensagens .chat-mensagem {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
+
+#chat-mensagens .chat-mensagem-minha {
+    justify-content: flex-end;
+}
+
+#chat-mensagens .chat-mensagem-outra {
+    justify-content: flex-start;
+}
+
+#chat-mensagens .chat-balao {
+    width: fit-content;
+    max-width: 80%;
+    min-width: 0;
+    padding: 16px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+}
+
+#chat-mensagens .chat-mensagem-minha .chat-balao {
+    background: #d9f3ec;
+    color: #174b43;
+    border: 1px solid #b7ded3;
+    border-bottom-right-radius: 4px;
+}
+
+#chat-mensagens .chat-mensagem-outra .chat-balao {
+    border-bottom-left-radius: 4px;
+}
+
+#chat-mensagens .chat-horario {
+    display: block;
+    text-align: right;
+    margin-top: 8px;
+}
+
+#chat-status.chat-status-encerrado {
+    color: #b42318;
+}
+
+@media (max-width: 600px) {
+    #chat-mensagens .chat-balao {
+        max-width: 92%;
+    }
+}
+
+@media (forced-colors: active) {
+    #chat-mensagens .chat-balao {
+        background: Canvas;
+        color: CanvasText;
+        border: 1px solid CanvasText;
+    }
+}
+</style>
+<style id="mc-alinhamento-chat">
+#chat-mensagens .chat-mensagem-minha {
+    align-self: flex-end !important;
+    margin-left: auto !important;
+    margin-right: 0 !important;
+}
+
+#chat-mensagens .chat-mensagem-minha .chat-balao {
+    margin-left: auto !important;
+}
+
+#chat-mensagens .chat-mensagem-outra {
+    align-self: flex-start !important;
+    margin-right: auto !important;
+}
+</style>
 <script>
   window.MedConectaChat = {
     consultaId: <?= json_encode(
@@ -243,6 +325,6 @@ require dirname(__DIR__) . '/includes/header.php';
   };
 </script>
 
-<script src="<?= e(url('assets/js/chat.js')) ?>" defer></script>
+<script src="<?= e(url('assets/js/chat.js')) ?>?v=final1" defer></script>
 
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

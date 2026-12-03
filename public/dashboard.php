@@ -10,6 +10,8 @@ $tituloPagina = 'Minha área';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 
+<?php require dirname(__DIR__) . '/includes/resumo_paciente.php'; ?>
+
 <section class="section">
   <div class="container">
     <h1>Olá, <span id="dash-nome">...</span>!</h1>

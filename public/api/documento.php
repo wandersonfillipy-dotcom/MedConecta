@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/includes/permissoes_sprint.php';
 
 $usuario = usuario_logado();
 
@@ -10,11 +11,17 @@ if (!$usuario) {
 }
 
 $perfilAtual = $usuario['perfil'] ?? '';
-if ($perfilAtual !== 'paciente' && $perfilAtual !== 'administrador' && $perfilAtual !== 'profissional') {
+if ($perfilAtual !== 'paciente' && $perfilAtual !== 'administrador' && $perfilAtual !== 'profissional' && $perfilAtual !== 'cuidador') {
     json_response(['ok' => false, 'erro' => 'Acesso negado'], 403);
 }
 
 $pacienteId = (int) $usuario['id'];
+if ($perfilAtual === 'cuidador') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_POST['acao'] ?? '') === 'excluir') json_response(['ok'=>false,'erro'=>'Operação não autorizada.'],403);
+    $pacienteId = (int)filter_input(INPUT_POST,'paciente_id',FILTER_VALIDATE_INT);
+    try { if (!mc_pode_ler_prontuario(db(),$usuario,$pacienteId)) json_response(['ok'=>false,'erro'=>'Vínculo não autorizado.'],403); }
+    catch(Throwable $ex){ json_response(['ok'=>false,'erro'=>'Erro ao verificar vínculo.'],500); }
+}
 
 /*
  * GET: lista os documentos do paciente logado.
@@ -265,6 +272,10 @@ $caminhoBanco = 'storage/documentos/'
  * Grava os dados do documento no MySQL.
  */
 try {
+    if ($perfilAtual === 'cuidador' && !mc_pode_ler_prontuario(db(),$usuario,$pacienteId)) {
+        if (is_file($caminhoCompleto)) unlink($caminhoCompleto);
+        json_response(['ok'=>false,'erro'=>'Vínculo revogado.'],403);
+    }
     $stmt = db()->prepare(
         'INSERT INTO documentos
             (paciente_id, tipo, titulo, data_documento,

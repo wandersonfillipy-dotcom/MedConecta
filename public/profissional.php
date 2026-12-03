@@ -25,7 +25,7 @@ try {
     $sql = "
         SELECT
             q.id,
-            q.especialidade,
+            COALESCE(e.nome,q.especialidade) AS especialidade,
             q.local,
             q.data_hora,
             q.status,
@@ -36,6 +36,7 @@ try {
         FROM consultas q
         INNER JOIN pacientes p
             ON p.id = q.paciente_id
+        LEFT JOIN especialidades e ON e.id=q.especialidade_id
         LEFT JOIN conversas c
             ON c.consulta_id = q.id
             AND c.profissional_id = q.profissional_id
@@ -60,6 +61,8 @@ try {
 
 require dirname(__DIR__) . '/includes/header.php';
 ?>
+
+<?php require dirname(__DIR__) . '/includes/resumo_profissional.php'; ?>
 
 <section class="section">
     <div class="container">

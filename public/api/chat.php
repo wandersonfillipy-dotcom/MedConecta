@@ -353,7 +353,7 @@ if ($metodo === 'GET') {
             );
         }
 
-        $stmt->execute([
+        $stmt->execute($perfil === 'administrador' ? [] : [
             'usuario_id' => $usuarioId
         ]);
 
@@ -525,6 +525,9 @@ try {
     */
 
     if ($acao === 'enviar') {
+        if (!in_array($perfil, ['paciente', 'profissional'], true)) {
+            json_response(['ok'=>false,'erro'=>'Somente participantes podem enviar mensagens.'], 403);
+        }
         $conversaId = filter_var(
             $entrada['conversa_id'] ?? null,
             FILTER_VALIDATE_INT
@@ -565,7 +568,7 @@ try {
             ], 404);
         }
 
-        if ($conversa['status'] !== 'ativa') {
+        if ($conversa['status'] !== 'ativa' && $perfil !== 'paciente') {
             json_response([
                 'ok' => false,
                 'erro' => 'Esta conversa está encerrada.'
@@ -608,6 +611,63 @@ try {
     | RF08 - Encerrar atendimento
     |--------------------------------------------------------------------------
     */
+
+    // RF08 - Reabrir atendimento (somente profissional vinculado).
+    if ($acao === 'reabrir') {
+        if ($perfil !== 'profissional') {
+            json_response([
+                'ok' => false,
+                'erro' => 'Somente o profissional pode reabrir o atendimento.'
+            ], 403);
+        }
+
+        $conversaId = filter_var(
+            $entrada['conversa_id'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$conversaId || $conversaId <= 0) {
+            json_response([
+                'ok' => false,
+                'erro' => 'Conversa inválida.'
+            ], 422);
+        }
+
+        $conversa = obterConversaAutorizada(
+            $pdo, $conversaId, $usuarioId, $perfil
+        );
+
+        if (!$conversa) {
+            json_response([
+                'ok' => false,
+                'erro' => 'Acesso não autorizado.'
+            ], 403);
+        }
+
+        $stmt = $pdo->prepare(
+            "UPDATE conversas
+             SET status = 'ativa', fim_em = NULL
+             WHERE id = :conversa_id
+               AND profissional_id = :profissional_id
+               AND status = 'encerrada'"
+        );
+        $stmt->execute([
+            'conversa_id' => $conversaId,
+            'profissional_id' => $usuarioId
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            json_response([
+                'ok' => false,
+                'erro' => 'Não foi possível reabrir o atendimento.'
+            ], 409);
+        }
+
+        json_response([
+            'ok' => true,
+            'mensagem' => 'Atendimento reaberto com sucesso.'
+        ]);
+    }
 
     if ($acao === 'encerrar') {
 
@@ -678,6 +738,9 @@ try {
         ]);
     }
     if ($acao === 'enviar_anexo') {
+        if (!in_array($perfil, ['paciente', 'profissional'], true)) {
+            json_response(['ok'=>false,'erro'=>'Somente participantes podem enviar mensagens.'], 403);
+        }
         $conversaId = filter_var(
             $entrada['conversa_id'] ?? null,
             FILTER_VALIDATE_INT
@@ -704,7 +767,7 @@ try {
             ], 404);
         }
 
-        if ($conversa['status'] !== 'ativa') {
+        if ($conversa['status'] !== 'ativa' && $perfil !== 'paciente') {
             json_response([
                 'ok' => false,
                 'erro' => 'Esta conversa está encerrada.'

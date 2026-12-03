@@ -66,9 +66,10 @@
 ></script>
 
 <script
-  src="<?= e(url('assets/js/app.js')) ?>?v=5"
+  src="<?= e(url('assets/js/app.js')) ?>?v=final1"
   defer
 ></script>
 
+<script src="<?=e(url('assets/js/notificacoes.js'))?>?v=1" defer></script>
 </body>
 </html>

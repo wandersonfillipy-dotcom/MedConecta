@@ -17,6 +17,7 @@
     contagem: document.getElementById('chat-contagem'),
     encerrado: document.getElementById('chat-encerrado'),
     botaoEncerrar: document.getElementById('chat-btn-encerrar'),
+    botaoReabrir: document.getElementById('chat-btn-reabrir'),
     anexo: document.getElementById('chat-anexo'),
     anexoNome: document.getElementById('chat-anexo-nome'),
     anexoBotao: document.getElementById('chat-anexo-botao')
@@ -255,7 +256,8 @@
       encerrada
     );
 
-    elemento.formulario.hidden = encerrada;
+    elemento.formulario.hidden = encerrada && config.perfil !== 'paciente' || config.perfil === 'administrador';
+    if (elemento.botaoReabrir) elemento.botaoReabrir.hidden = config.perfil !== 'profissional' || !encerrada;
     elemento.encerrado.hidden = !encerrada;
     if (elemento.botaoEncerrar) {
       elemento.botaoEncerrar.hidden =
@@ -311,6 +313,10 @@
         // inclusive anexos enviados pelo outro participante.
         renderizarMensagens(mensagens);
       }
+      if (!document.hidden && maiorId > 0 && ['paciente','profissional'].includes(config.perfil)) {
+        const nurl = new URL('notificacoes.php', new URL(config.apiUrl, window.location.href));
+        fetch(nurl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({acao:'ler_chat',conversa_id:conversaId,mensagem_id:maiorId,csrf:config.csrfToken})}).catch(()=>{});
+      }
     } finally {
       carregando = false;
     }
@@ -360,8 +366,7 @@
 
     const confirmou = window.confirm(
       'Deseja realmente encerrar este atendimento?\n\n' +
-      'O paciente e o profissional não poderão enviar ' +
-      'novas mensagens ou anexos.\n\n' +
+      'O paciente ainda poderá enviar mensagens e anexos.\n\n' +
       'O histórico permanecerá disponível.'
     );
 
@@ -392,6 +397,7 @@
 
       elemento.status.textContent = 'Encerrada';
       elemento.status.classList.add('chat-status-encerrado');
+      if (elemento.botaoReabrir) elemento.botaoReabrir.hidden = false;
 
       elemento.formulario.hidden = true;
       elemento.encerrado.hidden = false;
@@ -491,7 +497,7 @@
   async function enviarMensagem(evento) {
     evento.preventDefault();
 
-    if (enviando || !conversaAtiva || !conversaId) return;
+    if (enviando || !conversaId || (!conversaAtiva && config.perfil !== 'paciente') || config.perfil === 'administrador') return;
 
     const mensagem = elemento.campo.value.trim();
     const arquivo = elemento.anexo.files[0];
@@ -607,6 +613,25 @@
       encerrarAtendimento
     );
   }
+  if (elemento.botaoReabrir) elemento.botaoReabrir.addEventListener('click', async () => {
+    if (!conversaId || config.perfil !== 'profissional' || conversaAtiva || encerrandoAtendimento) return;
+    if (!window.confirm('Deseja reabrir este atendimento?')) return;
+    encerrandoAtendimento = true;
+    elemento.botaoReabrir.disabled = true;
+    try {
+      const r = await enviarAcao({acao:'reabrir',conversa_id:conversaId});
+      conversaAtiva = true;
+      elemento.formulario.hidden = false;
+      elemento.encerrado.hidden = true;
+      elemento.botaoReabrir.hidden = true;
+      if (elemento.botaoEncerrar) elemento.botaoEncerrar.hidden = false;
+      elemento.status.textContent = 'Ativa';
+      elemento.status.classList.remove('chat-status-encerrado');
+      await carregarHistorico(true);
+      mostrarFeedback(r.mensagem || 'Atendimento reaberto.', 'sucesso');
+    } catch (erro) { mostrarFeedback(erro.message); }
+    finally { encerrandoAtendimento = false; elemento.botaoReabrir.disabled = false; }
+  });
   inicializar();
 
   window.setInterval(() => {

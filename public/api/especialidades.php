@@ -31,6 +31,7 @@ try {
         json_response(['ok' => false, 'erro' => 'Faça login para gerenciar'], 401);
     }
 
+    if (!usuario_tem_perfil('administrador')) json_response(['ok'=>false,'erro'=>'Acesso negado.'],403);
     $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
     if (!validar_csrf($input['csrf'] ?? $_GET['csrf'] ?? null)) {
         json_response(['ok' => false, 'erro' => 'Token inválido'], 403);

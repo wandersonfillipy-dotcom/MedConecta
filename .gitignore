@@ -1,0 +1,6 @@
+
+# Arquivos enviados pelos usuarios
+storage/chat_anexos/*
+storage/documentos/*
+!storage/.htaccess
+.env

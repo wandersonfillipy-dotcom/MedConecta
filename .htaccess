@@ -1,0 +1,3 @@
+<FilesMatch "(?i)^(\.env.*|.*\.zip|.*\.sql)$">
+  Require all denied
+</FilesMatch>

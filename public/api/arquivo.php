@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/includes/permissoes_sprint.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
     http_response_code(405);
@@ -15,7 +16,7 @@ if (!$usuario) {
     exit('Faça login para acessar o arquivo.');
 }
 
-if (($usuario['perfil'] ?? '') !== 'paciente') {
+if (!in_array($usuario['perfil'] ?? '', ['paciente','profissional','cuidador'], true)) {
     http_response_code(403);
     exit('Acesso negado.');
 }
@@ -30,18 +31,21 @@ if ($documentoId === false || $documentoId === null || $documentoId <= 0) {
 
 try {
     $stmt = db()->prepare(
-        'SELECT arquivo_path
+        'SELECT arquivo_path, paciente_id
          FROM documentos
-         WHERE id = :id AND paciente_id = :paciente_id
+         WHERE id = :id
          LIMIT 1'
     );
 
     $stmt->execute([
-        'id' => $documentoId,
-        'paciente_id' => $pacienteId
+        'id' => $documentoId
     ]);
 
     $documento = $stmt->fetch();
+    if ($documento) {
+        $pacienteId = (int)$documento['paciente_id'];
+        if (!mc_pode_ler_prontuario(db(),$usuario,$pacienteId)) {http_response_code(404);exit('Arquivo não encontrado.');}
+    }
 } catch (Throwable $erro) {
     http_response_code(500);
     exit('Erro ao consultar o documento.');

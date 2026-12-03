@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/includes/permissoes_sprint.php';
 
 $usuario = usuario_logado();
 
@@ -17,67 +18,10 @@ $perfil = (string) ($usuario['perfil'] ?? '');
 $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
 
 if ($metodo === 'GET') {
-    /*
-     * O paciente consulta seu próprio prontuário.
-     * Um profissional só consulta o prontuário de um paciente
-     * que o autorizou.
-     */
-    if ($perfil === 'paciente') {
-        $pacienteId = $usuarioId;
-    } elseif ($perfil === 'profissional') {
-        $pacienteId = filter_input(
-            INPUT_GET,
-            'paciente_id',
-            FILTER_VALIDATE_INT
-        );
-
-        if (!$pacienteId || $pacienteId <= 0) {
-            json_response([
-                'ok' => false,
-                'erro' => 'Informe um paciente válido.'
-            ], 422);
-        }
-
-        try {
-            $stmt = db()->prepare(
-                'SELECT id
-                 FROM autorizacoes_prontuario
-                 WHERE paciente_id = :paciente_id
-                   AND profissional_id = :profissional_id
-                 LIMIT 1'
-            );
-
-            $stmt->execute([
-                'paciente_id' => $pacienteId,
-                'profissional_id' => $usuarioId
-            ]);
-
-            if (!$stmt->fetch()) {
-                json_response([
-                    'ok' => false,
-                    'erro' => 'Acesso ao prontuário não autorizado.'
-                ], 403);
-            }
-        } catch (Throwable $erro) {
-            json_response([
-                'ok' => false,
-                'erro' => 'Erro ao verificar autorização.'
-            ], 500);
-        }
-    } elseif ($perfil === 'administrador') {
-        // Se for admin, permite consultar o ID passado na URL ou o próprio ID se não passar nada
-        $pacienteId = filter_input(
-            INPUT_GET,
-            'paciente_id',
-            FILTER_VALIDATE_INT
-        ) ?: $usuarioId;
-    } else {
-        json_response([
-            'ok' => false,
-            'erro' => 'Acesso negado.'
-        ], 403);
-    }
-
+    $pacienteId = $perfil === 'paciente' ? $usuarioId : (int)filter_input(INPUT_GET,'paciente_id',FILTER_VALIDATE_INT);
+    try {
+        if (!mc_pode_ler_prontuario(db(),$usuario,$pacienteId)) json_response(['ok'=>false,'erro'=>'Acesso ao prontuário não autorizado.'],403);
+    } catch (Throwable $erro) { json_response(['ok'=>false,'erro'=>'Erro ao verificar autorização.'],500); }
     try {
         $stmt = db()->prepare(
             'SELECT id, historico_clinico, alergias,
@@ -145,7 +89,7 @@ if ($metodo !== 'POST') {
 /*
  * Nesta etapa, apenas o paciente altera seu próprio prontuário.
  */
-if ($perfil !== 'paciente' && $perfil !== 'administrador') {
+if ($perfil !== 'paciente') {
     json_response([
         'ok' => false,
         'erro' => 'Acesso negado.'

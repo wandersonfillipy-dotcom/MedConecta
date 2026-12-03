@@ -297,6 +297,23 @@ $paginaArea = ($usuario['perfil'] ?? '') === 'profissional'
     </nav>
 
     <div class="header-actions">
+      <?php if (in_array($usuario['perfil'] ?? '', ['paciente','profissional'], true)): ?>
+        <details id="mc-notificacoes" style="position:relative">
+          <summary class="btn btn-ghost" aria-label="Notificações">🔔 <span id="mc-notificacao-total">0</span></summary>
+          <div class="card" style="position:absolute;right:0;top:100%;z-index:1000;width:min(22rem,85vw);max-height:60vh;overflow:auto">
+            <strong>Notificações</strong>
+            <p id="mc-notificacao-aviso" role="status" aria-live="polite"></p>
+            <button type="button" id="mc-notificacao-som" class="btn btn-ghost btn-sm">Ativar som</button>
+            <div id="mc-notificacao-lista">Carregando...</div>
+          </div>
+        </details>
+        <a class="btn btn-ghost" href="<?=e(url('acessos.php'))?>">Autorizações</a>
+        <?php if (($usuario['perfil'] ?? '') === 'paciente'): ?>
+          <a class="btn btn-ghost" href="<?=e(url('lembretes.php'))?>">Lembretes</a>
+        <?php endif; ?>
+      <?php elseif (($usuario['perfil'] ?? '') === 'cuidador'): ?>
+        <a class="btn btn-ghost" href="<?=e(url('cuidador.php'))?>">Pacientes vinculados</a>
+      <?php endif; ?>
       <form
         class="busca-header"
         action="<?= e(url('busca.php')) ?>"
